@@ -1,5 +1,5 @@
 ---
-name: administration
+name: github-administration
 description: "USE FOR: default branch configuration, fork synchronization, Actions policy, workflow activation and organization profile settings. NOT FOR: editing repository contents, reviewing changes or diagnosing failed jobs."
 ---
 

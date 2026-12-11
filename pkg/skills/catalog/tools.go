@@ -8,7 +8,7 @@ type toolRequirements struct {
 }
 
 var requirements = map[string]toolRequirements{
-	"administration": {
+	"github-administration": {
 		required: [][]string{{"get_repository_settings", "get_organization_settings", "get_actions_permissions", "get_organization_actions_permissions"}},
 		optional: []string{"update_repository", "sync_fork", "set_actions_permissions", "enable_workflow", "dispatch_workflow", "update_organization", "set_organization_actions_permissions"},
 	},
