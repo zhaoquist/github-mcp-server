@@ -15,7 +15,7 @@ import (
 func TestAdministrationHTTPContracts(t *testing.T) {
 	cases := []struct {
 		name, method, path, args, body, reply, expected string
-		code int
+		code                                            int
 	}{
 		{"get_repository_settings", "GET", "/repos/owner/repo", `{"owner":"owner","repo":"repo"}`, "", `{"default_branch":"main","has_issues":false,"private":true}`, `{"status":"success","http_status":200,"default_branch":"main","has_issues":false,"private":true}`, 200},
 		{"update_repository", "PATCH", "/repos/owner/repo", `{"owner":"owner","repo":"repo","default_branch":"admin","has_issues":false}`, `{"default_branch":"admin","has_issues":false}`, `{"default_branch":"admin","has_issues":false}`, `{"status":"success","http_status":200,"default_branch":"admin","has_issues":false}`, 200},
@@ -33,30 +33,38 @@ func TestAdministrationHTTPContracts(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			called := 0
 			client := MockHTTPClientWithHandlers(map[string]http.HandlerFunc{
-				tc.method+" "+tc.path: func(w http.ResponseWriter, r *http.Request) {
+				tc.method + " " + tc.path: func(w http.ResponseWriter, r *http.Request) {
 					called++
 					require.Equal(t, tc.method, r.Method)
 					require.Equal(t, tc.path, r.URL.Path)
 					if r.Body != nil {
 						body, err := io.ReadAll(r.Body)
 						require.NoError(t, err)
-						if tc.body == "" { require.Empty(t, body) } else { require.JSONEq(t, tc.body, string(body)) }
-					} else { require.Empty(t, tc.body) }
+						if tc.body == "" {
+							require.Empty(t, body)
+						} else {
+							require.JSONEq(t, tc.body, string(body))
+						}
+					} else {
+						require.Empty(t, tc.body)
+					}
 					w.Header().Set("Content-Type", "application/json")
 					w.WriteHeader(tc.code)
-					if tc.reply != "" { _, _ = w.Write([]byte(tc.reply)) }
+					if tc.reply != "" {
+						_, _ = w.Write([]byte(tc.reply))
+					}
 				},
 			})
 			deps := BaseDeps{Client: mustNewGHClient(t, client)}
 			inv, err := inventory.NewBuilder().SetTools(administrationTools()).WithToolsets([]string{"administration"}).Build()
 			require.NoError(t, err)
-			server := mcp.NewServer(&mcp.Implementation{Name:"admin-test", Version:"v1"}, nil)
+			server := mcp.NewServer(&mcp.Implementation{Name: "admin-test", Version: "v1"}, nil)
 			server.AddReceivingMiddleware(InjectDepsMiddleware(deps))
 			inv.RegisterTools(context.Background(), server, deps)
 			session := connectCommentVisibilityClient(t, server, inventory.ProtocolVersionMultiRoundTrip)
 			var args map[string]any
 			require.NoError(t, json.Unmarshal([]byte(tc.args), &args))
-			result, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name:tc.name, Arguments:args})
+			result, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: tc.name, Arguments: args})
 			require.NoError(t, err)
 			require.False(t, result.IsError, result)
 			require.Equal(t, 1, called)
@@ -69,12 +77,14 @@ func TestAdministrationHTTPFailure(t *testing.T) {
 	for _, status := range []int{403, 404, 409, 422} {
 		t.Run(http.StatusText(status), func(t *testing.T) {
 			client := MockHTTPClientWithHandlers(map[string]http.HandlerFunc{
-				"PATCH /repos/owner/repo": mockResponse(t, status, map[string]string{"message":"request rejected"}),
+				"PATCH /repos/owner/repo": mockResponse(t, status, map[string]string{"message": "request rejected"}),
 			})
 			deps := BaseDeps{Client: mustNewGHClient(t, client)}
 			for _, tool := range administrationTools() {
-				if tool.Tool.Name != "update_repository" { continue }
-				request := createMCPRequest(map[string]any{"owner":"owner","repo":"repo","default_branch":"admin"})
+				if tool.Tool.Name != "update_repository" {
+					continue
+				}
+				request := createMCPRequest(map[string]any{"owner": "owner", "repo": "repo", "default_branch": "admin"})
 				result, err := tool.Handler(deps)(ContextWithDeps(context.Background(), deps), &request)
 				require.NoError(t, err)
 				require.True(t, result.IsError)
