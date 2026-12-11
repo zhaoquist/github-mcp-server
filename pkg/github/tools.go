@@ -222,7 +222,7 @@ func newToolConfig(opts []ToolOption) toolConfig {
 // AllTools returns all tools with their embedded toolset metadata.
 // Tool functions return ServerTool directly with toolset info.
 func AllTools(t translations.TranslationHelperFunc, opts ...ToolOption) []inventory.ServerTool {
-	return withCSVOutput([]inventory.ServerTool{
+	return withCSVOutput(append([]inventory.ServerTool{
 		// Context tools
 		GetMe(t),
 		GetTeams(t),
@@ -429,7 +429,7 @@ func AllTools(t translations.TranslationHelperFunc, opts ...ToolOption) []invent
 		GranularUnhidePullRequestReviewComment(t),
 		GranularHidePullRequestReview(t),
 		GranularUnhidePullRequestReview(t),
-	})
+	}, administrationTools()...))
 }
 
 // ToBoolPtr converts a bool to a *bool pointer.
