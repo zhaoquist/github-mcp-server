@@ -14,6 +14,38 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
+// AdministrationOutput contains the supported settings and operation results.
+// Pointer fields preserve explicit false values and distinguish omitted settings.
+type AdministrationOutput struct {
+	Status string `json:"status"`
+	HTTPStatus int `json:"http_status"`
+	ID *int64 `json:"id,omitempty"`
+	Name *string `json:"name,omitempty"`
+	FullName *string `json:"full_name,omitempty"`
+	Login *string `json:"login,omitempty"`
+	Description *string `json:"description,omitempty"`
+	DefaultBranch *string `json:"default_branch,omitempty"`
+	Private *bool `json:"private,omitempty"`
+	Visibility *string `json:"visibility,omitempty"`
+	Fork *bool `json:"fork,omitempty"`
+	HasIssues *bool `json:"has_issues,omitempty"`
+	HasWiki *bool `json:"has_wiki,omitempty"`
+	AllowAutoMerge *bool `json:"allow_auto_merge,omitempty"`
+	DeleteBranchOnMerge *bool `json:"delete_branch_on_merge,omitempty"`
+	Company *string `json:"company,omitempty"`
+	Location *string `json:"location,omitempty"`
+	Blog *string `json:"blog,omitempty"`
+	Enabled *bool `json:"enabled,omitempty"`
+	EnabledRepositories *string `json:"enabled_repositories,omitempty"`
+	AllowedActions *string `json:"allowed_actions,omitempty"`
+	SHA *string `json:"sha,omitempty"`
+	MergeType *string `json:"merge_type,omitempty"`
+	Message *string `json:"message,omitempty"`
+	WorkflowRunID *int64 `json:"workflow_run_id,omitempty"`
+	RunURL *string `json:"run_url,omitempty"`
+	HTMLURL *string `json:"html_url,omitempty"`
+}
+
 var administrationMetadata = inventory.ToolsetMetadata{
 	ID: "administration", Description: "Opt-in repository and organization administration", Icon: "law",
 }
@@ -70,11 +102,11 @@ func newAdministrationTool(op adminOperation) inventory.ServerTool {
 	required=append(required,op.required...)
 	access := scopes.RequireAll(scopes.Repo)
 	if op.org { access=scopes.RequireAll(scopes.AdminOrg) }
-	return NewTool(administrationMetadata, mcp.Tool{
+	return NewTool[map[string]any, *AdministrationOutput](administrationMetadata, mcp.Tool{
 		Name:op.name, Description:op.description,
 		Annotations:&mcp.ToolAnnotations{Title:op.description,ReadOnlyHint:op.method=="GET",DestructiveHint:ToBoolPtr(op.method!="GET")},
 		InputSchema:&jsonschema.Schema{Type:"object",Properties:props,Required:required,AdditionalProperties:&jsonschema.Schema{Not:&jsonschema.Schema{}}},
-	},access,func(ctx context.Context,deps ToolDependencies,_ *mcp.CallToolRequest,args map[string]any)(*mcp.CallToolResult,any,error){
+	},access,func(ctx context.Context,deps ToolDependencies,_ *mcp.CallToolRequest,args map[string]any)(*mcp.CallToolResult,*AdministrationOutput,error){
 		owner,_:=args["owner"].(string)
 		if !adminPathSegment(owner) { return utils.NewToolResultError("invalid owner"),nil,nil }
 		path:="orgs/"+owner
@@ -96,13 +128,14 @@ func newAdministrationTool(op adminOperation) inventory.ServerTool {
 		if op.method=="PATCH" && len(payload)==0 { return utils.NewToolResultError("supply at least one setting"),nil,nil }
 		client,err:=deps.GetClient(ctx)
 		if err!=nil {return nil,nil,fmt.Errorf("failed to get GitHub client: %w",err)}
-		request,err:=client.NewRequest(op.method,path+suffix,body)
+		request,err:=client.NewRequest(ctx,op.method,path+suffix,body)
 		if err!=nil {return nil,nil,fmt.Errorf("failed to construct GitHub request: %w",err)}
-		var response map[string]any
-		resp,err:=client.Do(ctx,request,&response)
+		var response AdministrationOutput
+		resp,err:=client.Do(request,&response)
 		if resp!=nil && resp.Body!=nil {defer func(){ _=resp.Body.Close() }()}
 		if err!=nil {return ghErrors.NewGitHubAPIErrorResponse(ctx,"administration request failed",resp,err),nil,nil}
-		if response==nil {response=map[string]any{"status":"success","http_status":resp.StatusCode}}
-		return MarshalledTextResult(response),nil,nil
+		response.Status="success"
+		response.HTTPStatus=resp.StatusCode
+		return MarshalledTextResult(response),&response,nil
 	})
 }
